@@ -3,12 +3,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import uvicorn
 
 from wsl_optimization.backtest import judge_lineups, pre_lock_view
 from wsl_optimization.errors import DataError
 from wsl_optimization.forecast import forecast_season
+from wsl_optimization.perfect import POWER, perfect_team, shortfalls
 from wsl_optimization.picks import Lineup
-from wsl_optimization.planning import chance_of_place, plan_lineups, score_model
+from wsl_optimization.planning import chance_of_place, known_standings, plan_lineups, score_model
 from wsl_optimization.ratings import form_ratings
 from wsl_optimization.scaffold import seeded_draw, write_event_files
 from wsl_optimization.scenario import Scenario, best_scenario
@@ -24,6 +26,7 @@ from wsl_optimization.simulate import (
     project_league,
     simulate_event,
 )
+from wsl_optimization.web.app import create_app
 
 TIE_TOLERANCE = 0.005
 DEFAULT_SIMS = 100_000
@@ -123,11 +126,22 @@ def _build_parser() -> argparse.ArgumentParser:
     backtest.add_argument("--place", type=int, default=1, help="target finishing place (default: 1)")
     backtest.set_defaults(run=_run_backtest)
 
+    perfect = commands.add_parser(
+        "perfect-team", parents=[common], help="the best lineup anyone could have picked, given the event's results"
+    )
+    perfect.add_argument("--team", help="show where this team fell short (default: my_team in season.toml)")
+    perfect.set_defaults(run=_run_perfect_team)
+
     season = commands.add_parser(
         "season", parents=[common, sampling], help="each team's chance of each place at the end of the season"
     )
     season.add_argument("--team", help="assume this team picks the most-expected-points lineup in later events")
     season.set_defaults(run=_run_season)
+
+    serve = commands.add_parser("serve", parents=[common], help="open the web app in your browser")
+    serve.add_argument("--host", default="127.0.0.1", help="address to listen on (default: 127.0.0.1)")
+    serve.add_argument("--port", type=int, default=8000, help="port to listen on (default: 8000)")
+    serve.set_defaults(run=_run_serve)
 
     new_event = commands.add_parser(
         "new-event", parents=[common], help="write an event's heats.csv and field.csv from its format and rankings"
@@ -262,7 +276,8 @@ def _run_pick(context: Context, args: argparse.Namespace) -> None:
     _print_rival_assumption(plan)
     for label, lineup in (("most expected points", plan.by_points), ("best chance", plan.chance.lineup)):
         picks = {**plan.rival_picks, team: lineup.weights(season.settings.power_surfer_weight)}
-        chance = chance_of_place(plan.points, plan.surfers, plan.base, picks, team, args.place, multiplier)
+        base = known_standings(plan, event)
+        chance = chance_of_place(plan.points, plan.surfers, base, picks, team, args.place, multiplier)
         print(f"  {label:<22}{_percent(chance):>8}")
 
 
@@ -328,6 +343,52 @@ def _plan(data_dir: Path, season: Season, event: Event, team: str, args: argpars
         raise SystemExit(str(error)) from error
 
 
+def _run_perfect_team(context: Context, args: argparse.Namespace) -> None:
+    season, event = context.season, context.event
+    try:
+        perfect = perfect_team(season, event)
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
+    names = season.surfers.names
+    _print_heading(context)
+    assert event.bracket is not None
+    left = sum(not heat.is_complete for heat in event.bracket.heats)
+    if left:
+        print(f"{left} heats are still to surf, so this is the perfect team so far.")
+    source = {"field.csv": "field.csv", "rankings": "the ranking points before this event"}[perfect.tiers.source]
+    print(f"Tiers come from {source}.")
+    if perfect.tiers.guessed:
+        print("Tiers marked ? are guesses: ranking points tie and the draw can't separate them.")
+
+    for gender, picks in perfect.lineup.surfers.items():
+        print(f"\n{GENDER_LABELS[gender].capitalize()}")
+        for surfer in picks:
+            tier = perfect.tiers.tiers[surfer] + ("?" if surfer in perfect.tiers.guessed else "")
+            star = " *" if surfer == perfect.lineup.power[gender] else ""
+            print(f"  {tier:<3}{names[surfer] + star:<30}{perfect.surfer_points.get(surfer, 0.0):>8.2f}")
+    print(f"\nPerfect team: {perfect.total:.2f} event points (* power surfer, points doubled).")
+
+    if not perfect.team_totals:
+        print("No picks.json for this event, so there are no teams to compare.")
+        return
+    team = args.team or season.my_team
+    if team in perfect.team_totals and event.picks is not None:
+        mine = perfect.team_totals[team]
+        print(f"\n{team} scored {mine:.2f}, {perfect.total - mine:.2f} short of perfect:")
+        for row in shortfalls(season, perfect, event.picks[team]):
+            if abs(row.points_lost) < TIE_TOLERANCE:
+                continue
+            label = f"{GENDER_LABELS[row.gender]} {'power surfer' if row.tier == POWER else 'tier ' + row.tier}"
+            picked = ", ".join(names[s] for s in row.picked) or "nobody"
+            best = ", ".join(names[s] for s in row.best)
+            print(f"  {label:<20}{-row.points_lost:>9.2f}  picked {picked}; best was {best}")
+
+    print(f"\n{'team':<18}{'event points':>14}{'of perfect':>12}")
+    for name in sorted(perfect.team_totals, key=lambda t: perfect.team_totals[t], reverse=True):
+        share = perfect.team_totals[name] / perfect.total if perfect.total else 0.0
+        print(f"{name:<18}{perfect.team_totals[name]:>14.2f}{share:>12.0%}")
+
+
 def _require_team(season: Season, team: str | None) -> str:
     team = team or season.my_team
     if team is None:
@@ -376,6 +437,11 @@ def _run_season(context: Context, args: argparse.Namespace) -> None:
         print(f"; {args.team} picks the most-expected-points lineup." if args.team else ".")
     print()
     _print_place_table(league, season.current_totals(event), "now")
+
+
+def _run_serve(context: Context, args: argparse.Namespace) -> None:
+    print(f"WSL fantasy league app: http://{args.host}:{args.port}  (Ctrl+C to stop)")
+    uvicorn.run(create_app(context.data_dir), host=args.host, port=args.port, log_level="warning")
 
 
 def _run_new_event(context: Context, args: argparse.Namespace) -> None:

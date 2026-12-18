@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 from wsl_optimization.errors import DataError
-from wsl_optimization.planning import LineupPlan, chance_of_place, score_model
+from wsl_optimization.planning import LineupPlan, chance_of_place, known_standings, score_model
 from wsl_optimization.season import Event, Season, app_rounded
 from wsl_optimization.simulate import simulate_event
 
@@ -86,9 +86,17 @@ def judge_lineups(
                 label=label,
                 weights=weights,
                 chance_vs_assumed=chance_of_place(
-                    plan.points, plan.surfers, plan.base, {**plan.rival_picks, team: weights}, team, place, multiplier
+                    plan.points,
+                    plan.surfers,
+                    known_standings(plan, event),
+                    {**plan.rival_picks, team: weights},
+                    team,
+                    place,
+                    multiplier,
                 ),
-                chance_vs_real=chance_of_place(plan.points, plan.surfers, plan.base, picks, team, place, multiplier)
+                chance_vs_real=chance_of_place(
+                    plan.points, plan.surfers, known_standings(plan, event), picks, team, place, multiplier
+                )
                 if real_picks
                 else None,
                 event_points=event_points(weights),

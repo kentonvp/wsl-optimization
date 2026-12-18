@@ -5,17 +5,35 @@ Tools for our private WSL Fantasy league: who can still win, how likely each fin
 ## Commands
 
 ```bash
+uv run wsl-optimization serve                               # the web app, at http://127.0.0.1:8000
 uv run wsl-optimization status                              # standings now, and a check against the app
 uv run wsl-optimization simulate --team itszen --place 2    # each team's chances, and which heats matter
 uv run wsl-optimization best-case --team itszen             # can each team still win, and how
 uv run wsl-optimization ratings                             # surfer form ratings the simulations use
 uv run wsl-optimization pick --team itszen --place 1        # choose a lineup for an event
 uv run wsl-optimization backtest --event pipe --team itszen # what pick would have chosen, judged in hindsight
+uv run wsl-optimization perfect-team --event fiji           # the best lineup anyone could have picked
 uv run wsl-optimization season --team itszen                # chances at the end of the season
 uv run wsl-optimization new-event 01-pipeline               # write an event's draw from its format and rankings
 ```
 
 Every command takes `--season 2027` and `--event bells` (any unique part of an event id). The defaults are the latest season and the latest event with a `heats.csv`. Run `uv run wsl-optimization <command> --help` for each command's options.
+
+## Web app
+
+`uv run wsl-optimization serve` starts a local web app with every command, reading the same `data/` folder; pick the season, event and your team at the top. Pages:
+
+- **Standings**: totals before the event and so far, and whether the event points match the app.
+- **Team builder**: the full bracket, including the later rounds top seeds skip into, so you can see every surfer's path.
+  - Each surfer shows their tier, expected fantasy points and chance of winning the event.
+  - Hovering a surfer lights up every heat they could surf, with their chance of reaching it.
+  - Click surfers in the bracket or the field table to build a team. It enforces the tier limits, lets you star a power surfer, and shows your expected points and chance of finishing 1st to 3rd as you go.
+  - **Most expected points** fills in the recommended lineup. **Find best chance to win** runs the search, with a progress ring.
+  - **Show the draw as it was before teams locked** hides results and picks, so you can rehearse on a past event.
+- **Chances**: one simulated run plays through the heats still to surf, heat by heat, while the chance of each finish settles as batches of simulations arrive. Then it lists the heats that move your team's chance most.
+- **Best case**, **Ratings**, **Season**: the `best-case`, `ratings` and `season` commands.
+- **Perfect team**: the `perfect-team` command. A team sheet of the six men and six women who would have scored the most, with the power surfers and each pick's event points. Below it: where your team lost points (by tier and by power surfer), every surfer ranked within their tier, and every team's score as a share of perfect.
+- **Backtest**: the `backtest` command, animated stage by stage. Results are removed, the expected-points lineup is chosen, the best-chance search runs on a progress ring, and the hindsight rows appear one at a time.
 
 ## How fantasy scoring works
 
@@ -30,11 +48,12 @@ data/
     season.toml                   events, multipliers, tiers and model settings
     standings.csv                 team,points: totals before the event named by standings_before
     rankings.csv                  surfer_id,rank (rank within gender); optional, seeds generated draws
+    ranking_points.csv            surfer_id,event_id,points: each surfer's CT ranking points per event; gives tiers
     formats/<name>.csv            a draw template; optional, used by new-event and season forecasts
     events/12-pipe-masters/
       heats.csv                   the draw and results (see below)
       picks.json                  every team's lineup, once teams lock
-      field.csv                   surfer_id,tier; needed by pick
+      field.csv                   surfer_id,tier; optional when ranking_points.csv covers the events before
       earlier_round_scores.csv    surfer_id,round,score for rounds you didn't enter in heats.csv
       rating_adjustments.csv      surfer_id,points added to a surfer's form rating
       app_event_points.csv        team,event_points as the app shows them, to check the data against
@@ -62,6 +81,7 @@ format = "ct"                         # formats/ct.csv, for generated draws
 id = "12-pipe-masters"
 name = "Lexus Pipe Masters"
 multiplier = 1.5
+wave = "mostly-left"                  # right, mostly-right, both, mostly-left or left
 format = "ct"
 tiers = { M = [8, 20, 8], W = [8, 8, 8] }   # overrides [picks] tiers for this event
 ```
@@ -76,6 +96,10 @@ prior = { M = { mean = 12.0, sd = 4.0 }, W = { mean = 10.0, sd = 3.5 } }   # use
 [ratings]
 prior_heats = 6        # how strongly form ratings are pulled toward zero
 event_decay = 0.8      # weight of each older event in form ratings
+
+[rankings]
+counted_results = 9                     # only each surfer's best results count toward the ranking
+replacements = ["matthew-mcgillivray"]  # injury replacements, always in the last tier
 ```
 
 The `prior` is optional, but without it a season's first event, or a backtest of one, has no score levels to simulate with.
@@ -126,9 +150,17 @@ The loader rejects anything inconsistent, for example a slot naming a surfer who
 4. **During the event:** fill in scores as heats finish, then run `status`, `simulate` and `best-case`. Put the app's event points in `app_event_points.csv` to confirm the data matches.
 5. **New season:** create `data/<year>/` with `season.toml`, `standings.csv` (usually all zeros) and the events. Ratings and score distributions carry on from the previous season's heats.
 
-`data/2026` holds the whole 2026 Championship Tour: full brackets for events 1–11 and the Pipe Masters as surfed so far, plus every team's Pipe picks.
+`data/2026` holds the whole 2026 Championship Tour: full brackets for events 1–11 and the Pipe Masters as surfed so far, every team's Pipe picks, and every surfer's ranking points for events 1–11 (from the WSL rankings page). The Bells women's bracket isn't recorded.
 
 Results come from the WSL site and the app by hand, or from screenshots. WSL's terms of use (section 7(B)) prohibit automated scraping of its site, so this project doesn't fetch data from it.
+
+### Tiers
+
+An event's `field.csv` gives each surfer's tier. Without one, tiers come from `ranking_points.csv`: each surfer's best `counted_results` results from the events before this one, ranked, then cut by the event's tier sizes. Wildcards (surfers with no ranking points) and `replacements` go in the last tier. A ranked surfer who isn't in the draw still holds their place, so their tier has one fewer option, as in the app.
+
+Where ranking points tie across a tier boundary, the draw breaks the tie: seeds who enter in a later round, or who face an earlier heat's winner, are ranked higher, and in a heat of two seeds the higher-ranked one is the upper seed. The draw is used for this only when it agrees with the ranking everywhere else. Ties it can't break are marked as guesses (`?` in the web app).
+
+For 2026 this reproduces all 60 tiers recorded for Pipe. Events 6–11 have no guessed tiers and El Salvador has 3. Events 2–4 have 10–14 each: their draws were seeded by last season's ranking, so they can't break ties. The Bells has no earlier results, so its tiers are almost all guesses: add its `field.csv` for exact tiers.
 
 ## How the models work
 
@@ -156,6 +188,8 @@ The event's own picks, results, rating adjustments and app points stay out of it
 - for an event still running, the chance of the target place from here.
 
 It refuses an event whose `heats.csv` starts mid-draw, because then surfers who had already advanced would appear as seeds.
+
+**Perfect team** (`perfect-team`). Picks the legal lineup (two per tier, one power surfer per gender) that scores the most from the event's real results so far, including bye credit. It also breaks down where a team's real picks fell short: tier by tier, and by the choice of power surfer.
 
 **Season** (`season`). Plays out the rest of the current event and every later event in `season.toml`. Later events use their `heats.csv` if they have one, and otherwise a draw generated from the format and rankings. Rivals repeat their latest picks. The team given with `--team` takes the default lineup in each later event.
 

@@ -13,6 +13,7 @@ from wsl_optimization.simulate import (
     finishing_places,
     simulate_event,
 )
+from wsl_optimization.tiers import event_tiers
 
 
 @dataclass(frozen=True)
@@ -21,11 +22,13 @@ class EventDraw:
     bracket: Bracket
     tiers: dict[str, str]
     generated: bool
+    guessed: frozenset[str] = frozenset()
 
 
 def event_draw(season: Season, event: Event) -> EventDraw:
     if event.bracket is not None:
-        return EventDraw(event, event.bracket, event.tiers, generated=False)
+        known = event_tiers(season, event)
+        return EventDraw(event, event.bracket, known.tiers, generated=False, guessed=known.guessed)
     rows, tiers = seeded_draw(season, event)
     return EventDraw(event, parse_heats(rows, season.surfers.genders), tiers, generated=True)
 

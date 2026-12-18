@@ -1,5 +1,6 @@
 year = 2026
 standings_before = "12-pipe-masters"
+my_team = "itszen"
 max_heat_score = 20.0
 
 [picks]
@@ -14,53 +15,69 @@ min_recent_scores = 12
 prior_heats = 6
 event_decay = 0.8
 
+[rankings]
+counted_results = 9
+replacements = ["matthew-mcgillivray"]
+
 [[events]]
 id = "01-bells-beach"
 name = "Rip Curl Pro Bells Beach"
+wave = "right"
 
 [[events]]
 id = "02-margaret-river"
 name = "Western Australia Margaret River Pro"
+wave = "mostly-right"
 
 [[events]]
 id = "03-gold-coast"
 name = "Bonsoy Gold Coast Pro"
+wave = "right"
 
 [[events]]
 id = "04-new-zealand"
 name = "Corona Cero New Zealand Pro"
+wave = "left"
 
 [[events]]
 id = "05-el-salvador"
 name = "Surf City El Salvador Pro"
+wave = "right"
 
 [[events]]
 id = "06-rio"
 name = "VIVO Rio Pro"
+wave = "both"
 
 [[events]]
 id = "07-tahiti"
 name = "Outerknown Tahiti Pro"
+wave = "left"
 
 [[events]]
 id = "08-fiji"
 name = "Fiji Pro"
+wave = "left"
 
 [[events]]
 id = "09-trestles"
 name = "Lexus Trestles Pro"
+wave = "mostly-right"
 
 [[events]]
 id = "10-portugal"
 name = "MEO Rip Curl Pro Portugal"
+wave = "both"
 tiers = { M = [8, 8, 8], W = [4, 6, 6] }
 
 [[events]]
 id = "11-philippines"
 name = "Philippines Pro"
+wave = "right"
 tiers = { M = [8, 8, 8], W = [4, 6, 6] }
 
 [[events]]
 id = "12-pipe-masters"
 name = "Lexus Pipe Masters"
+wave = "mostly-left"
 multiplier = 1.5

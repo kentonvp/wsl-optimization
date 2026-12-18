@@ -94,3 +94,11 @@ def test_history_reaches_back_into_earlier_seasons(league_dir: Path):
     history = bracket_history(league_dir, season, season.event())
 
     assert len(history) == 2
+
+
+def test_event_wave_must_be_a_known_kind(league_dir: Path):
+    toml = league_dir / "2027/season.toml"
+    toml.write_text(toml.read_text().replace('name = "Alpha Pro"\n', 'name = "Alpha Pro"\nwave = "sideways"\n'))
+
+    with pytest.raises(DataError, match="wave 'sideways'"):
+        load_season(league_dir)
