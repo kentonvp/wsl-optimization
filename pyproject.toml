@@ -8,7 +8,9 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.168.3",
     "highspy>=1.16.1",
+    "uvicorn>=0.58.0",
 ]
 
 [project.scripts]
@@ -20,6 +22,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
     "ty>=1.5.0",

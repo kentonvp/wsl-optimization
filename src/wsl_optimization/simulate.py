@@ -34,6 +34,7 @@ class EventSimulation:
     surfers: list[str]
     points: np.ndarray
     finish: dict[str, np.ndarray]
+    finish_scores: dict[str, np.ndarray] | None = None
 
     def winners(self, heat_id: str) -> np.ndarray:
         return np.array(self.surfers)[self.finish[heat_id][:, 0]]
@@ -114,6 +115,7 @@ def simulate_event(
     sims: int,
     rng: np.random.Generator,
     ratings: dict[str, float] | None = None,
+    record_scores: bool = False,
 ) -> EventSimulation:
     """Play out the pending heats `sims` times, returning the points each surfer still adds."""
     surfers = event_surfers(heats, byes)
@@ -132,13 +134,17 @@ def simulate_event(
     rows = np.arange(sims)
     points = np.zeros((sims, len(surfers)))
     finish: dict[str, np.ndarray] = {}
+    finish_scores: dict[str, np.ndarray] = {}
     heat_max: dict[str, np.ndarray] = {}
     for heat in heats:
         entrants = np.column_stack([_entrants(entrant, finish, index, sims) for entrant in heat.entrants])
         scores = max_heat_score * rng.beta(alpha[entrants], beta[entrants])
         for slot in range(entrants.shape[1]):
             points[rows, entrants[:, slot]] += scores[:, slot]
-        finish[heat.heat_id] = np.take_along_axis(entrants, np.argsort(-scores, axis=1), axis=1)
+        order = np.argsort(-scores, axis=1)
+        finish[heat.heat_id] = np.take_along_axis(entrants, order, axis=1)
+        if record_scores:
+            finish_scores[heat.heat_id] = np.take_along_axis(scores, order, axis=1)
         heat_max[heat.heat_id] = scores.max(axis=1)
 
     for bye in byes:
@@ -147,7 +153,9 @@ def simulate_event(
             credit = np.maximum(credit, heat_max[heat_id])
         for surfer in bye.surfers:
             points[:, index[surfer]] += credit
-    return EventSimulation(surfers=surfers, points=points, finish=finish)
+    return EventSimulation(
+        surfers=surfers, points=points, finish=finish, finish_scores=finish_scores if record_scores else None
+    )
 
 
 def project_league(

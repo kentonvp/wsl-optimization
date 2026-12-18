@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +19,7 @@ class ScoreModel:
 @dataclass(frozen=True)
 class LineupPlan:
     draw: EventDraw
+    model: ScoreModel
     surfers: list[str]
     points: np.ndarray
     expected: dict[str, float]
@@ -39,6 +40,24 @@ def score_model(data_dir: Path, season: Season, event: Event, *, coin_flip: bool
     return ScoreModel(distributions, combine(form, event.adjustments))
 
 
+def simulate_surfer_points(
+    season: Season, event: Event, draw: EventDraw, model: ScoreModel, *, sims: int, seed: int
+) -> tuple[list[str], np.ndarray]:
+    """Simulate each surfer's total event points, counting what they have already scored."""
+    sim = simulate_event(
+        draw.bracket.pending_heats(),
+        draw.bracket.pending_byes(),
+        season.surfers.genders,
+        model.distributions,
+        max_heat_score=season.settings.max_heat_score,
+        sims=sims,
+        rng=np.random.default_rng(seed),
+        ratings=model.ratings,
+    )
+    so_far = event.points_so_far()
+    return sim.surfers, sim.points + np.array([so_far.get(s, 0.0) for s in sim.surfers])
+
+
 def plan_lineups(
     data_dir: Path,
     season: Season,
@@ -57,61 +76,64 @@ def plan_lineups(
     if not draw.tiers:
         raise ValueError(f"{event.event_id} needs a field.csv with each surfer's tier")
     model = score_model(data_dir, season, event, coin_flip=coin_flip)
-    so_far = event.points_so_far()
-
-    def simulate_points(count: int, rng_seed: int) -> tuple[list[str], np.ndarray]:
-        sim = simulate_event(
-            draw.bracket.pending_heats(),
-            draw.bracket.pending_byes(),
-            season.surfers.genders,
-            model.distributions,
-            max_heat_score=season.settings.max_heat_score,
-            sims=count,
-            rng=np.random.default_rng(rng_seed),
-            ratings=model.ratings,
-        )
-        return sim.surfers, sim.points + np.array([so_far.get(s, 0.0) for s in sim.surfers])
-
-    surfers, points = simulate_points(sims, seed)
+    surfers, points = simulate_surfer_points(season, event, draw, model, sims=sims, seed=seed)
     expected = dict(zip(surfers, points.mean(axis=0), strict=True))
     settings = season.settings
     by_points = best_expected_lineup(expected, draw.tiers, season.surfers.genders, per_tier=settings.picks_per_tier)
 
-    base = season.standings_before_event(event)
     rivals = [t for t in season.teams if t != team]
     known_picks = event.picks or season.latest_picks_before(event)
     chalk = by_points.weights(settings.power_surfer_weight)
-    rival_picks = {r: known_picks[r] if r in known_picks else chalk for r in rivals}
-
-    chance = None
-    if place is not None:
-        planning_surfers, planning_points = simulate_points(scenarios, seed + 1)
-        assert planning_surfers == surfers
-        weights = np.array([[rival_picks[r].get(s, 0) for s in surfers] for r in rivals], dtype=float)
-        rival_totals = np.array([base[r] for r in rivals]) + event.config.multiplier * planning_points @ weights.T
-        chance = best_chance_lineup(
-            planning_points,
-            surfers,
-            draw.tiers,
-            season.surfers.genders,
-            rival_totals,
-            my_base=base[team],
-            multiplier=event.config.multiplier,
-            per_tier=settings.picks_per_tier,
-            power_weight=settings.power_surfer_weight,
-            place=place,
-            time_limit=time_limit,
-        )
-    return LineupPlan(
+    plan = LineupPlan(
         draw=draw,
+        model=model,
         surfers=surfers,
         points=points,
         expected=expected,
         by_points=by_points,
-        chance=chance,
-        base=base,
-        rival_picks=rival_picks,
+        chance=None,
+        base=season.standings_before_event(event),
+        rival_picks={r: known_picks[r] if r in known_picks else chalk for r in rivals},
         unknown_rivals=[r for r in rivals if r not in known_picks],
+    )
+    if place is None:
+        return plan
+    chance = best_chance(
+        season, event, plan, team, place=place, scenarios=scenarios, seed=seed + 1, time_limit=time_limit
+    )
+    return replace(plan, chance=chance)
+
+
+def best_chance(
+    season: Season,
+    event: Event,
+    plan: LineupPlan,
+    team: str,
+    *,
+    place: int,
+    scenarios: int,
+    seed: int,
+    time_limit: float,
+) -> ChanceLineup:
+    """Search for the lineup that reaches `place` in the most freshly simulated scenarios."""
+    surfers, points = simulate_surfer_points(season, event, plan.draw, plan.model, sims=scenarios, seed=seed)
+    assert surfers == plan.surfers
+    rivals = list(plan.rival_picks)
+    weights = np.array([[plan.rival_picks[r].get(s, 0) for s in surfers] for r in rivals], dtype=float)
+    rival_totals = np.array([plan.base[r] for r in rivals]) + event.config.multiplier * points @ weights.T
+    settings = season.settings
+    return best_chance_lineup(
+        points,
+        surfers,
+        plan.draw.tiers,
+        season.surfers.genders,
+        rival_totals,
+        my_base=plan.base[team],
+        multiplier=event.config.multiplier,
+        per_tier=settings.picks_per_tier,
+        power_weight=settings.power_surfer_weight,
+        place=place,
+        time_limit=time_limit,
     )
 
 

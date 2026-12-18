@@ -10,6 +10,7 @@ from wsl_optimization.bracket import Bracket, parse_heats
 from wsl_optimization.errors import DataError
 
 GENDER_BY_SIDE = {"men": "M", "women": "W"}
+WAVES = ("right", "mostly-right", "both", "mostly-left", "left")
 DEFAULT_TIERS = {"M": [8, 20, 8], "W": [8, 8, 8]}
 
 
@@ -38,6 +39,7 @@ class EventConfig:
     multiplier: float
     format: str | None
     tiers: dict[str, list[int]]
+    wave: str | None = None
 
 
 @dataclass(frozen=True)
@@ -200,7 +202,11 @@ def _settings(config: dict) -> Settings:
 
 
 def _event_config(raw: dict, settings: Settings) -> EventConfig:
+    wave = raw.get("wave")
+    if wave is not None and wave not in WAVES:
+        raise DataError(f"season.toml: {raw['id']} wave {wave!r} should be one of {list(WAVES)}")
     return EventConfig(
+        wave=wave,
         event_id=raw["id"],
         name=raw.get("name", raw["id"]),
         multiplier=float(raw.get("multiplier", 1.0)),

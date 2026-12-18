@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import uvicorn
 
 from wsl_optimization.backtest import judge_lineups, pre_lock_view
 from wsl_optimization.errors import DataError
@@ -24,6 +25,7 @@ from wsl_optimization.simulate import (
     project_league,
     simulate_event,
 )
+from wsl_optimization.web.app import create_app
 
 TIE_TOLERANCE = 0.005
 DEFAULT_SIMS = 100_000
@@ -128,6 +130,11 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     season.add_argument("--team", help="assume this team picks the most-expected-points lineup in later events")
     season.set_defaults(run=_run_season)
+
+    serve = commands.add_parser("serve", parents=[common], help="open the web app in your browser")
+    serve.add_argument("--host", default="127.0.0.1", help="address to listen on (default: 127.0.0.1)")
+    serve.add_argument("--port", type=int, default=8000, help="port to listen on (default: 8000)")
+    serve.set_defaults(run=_run_serve)
 
     new_event = commands.add_parser(
         "new-event", parents=[common], help="write an event's heats.csv and field.csv from its format and rankings"
@@ -376,6 +383,11 @@ def _run_season(context: Context, args: argparse.Namespace) -> None:
         print(f"; {args.team} picks the most-expected-points lineup." if args.team else ".")
     print()
     _print_place_table(league, season.current_totals(event), "now")
+
+
+def _run_serve(context: Context, args: argparse.Namespace) -> None:
+    print(f"WSL fantasy league app: http://{args.host}:{args.port}  (Ctrl+C to stop)")
+    uvicorn.run(create_app(context.data_dir), host=args.host, port=args.port, log_level="warning")
 
 
 def _run_new_event(context: Context, args: argparse.Namespace) -> None:

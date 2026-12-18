@@ -5,6 +5,7 @@ Tools for our private WSL Fantasy league: who can still win, how likely each fin
 ## Commands
 
 ```bash
+uv run wsl-optimization serve                               # the web app, at http://127.0.0.1:8000
 uv run wsl-optimization status                              # standings now, and a check against the app
 uv run wsl-optimization simulate --team itszen --place 2    # each team's chances, and which heats matter
 uv run wsl-optimization best-case --team itszen             # can each team still win, and how
@@ -16,6 +17,21 @@ uv run wsl-optimization new-event 01-pipeline               # write an event's d
 ```
 
 Every command takes `--season 2027` and `--event bells` (any unique part of an event id). The defaults are the latest season and the latest event with a `heats.csv`. Run `uv run wsl-optimization <command> --help` for each command's options.
+
+## Web app
+
+`uv run wsl-optimization serve` starts a local web app with every command, reading the same `data/` folder; pick the season, event and your team at the top. Pages:
+
+- **Standings**: totals before the event and so far, and whether the event points match the app.
+- **Team builder**: the full bracket, including the later rounds top seeds skip into, so you can see every surfer's path.
+  - Each surfer shows their tier, expected fantasy points and chance of winning the event.
+  - Hovering a surfer lights up every heat they could surf, with their chance of reaching it.
+  - Click surfers in the bracket or the field table to build a team. It enforces the tier limits, lets you star a power surfer, and shows your expected points and chance of finishing 1st to 3rd as you go.
+  - **Most expected points** fills in the recommended lineup. **Find best chance to win** runs the search, with a progress ring.
+  - **Show the draw as it was before teams locked** hides results and picks, so you can rehearse on a past event.
+- **Chances**: one simulated run plays through the heats still to surf, heat by heat, while the chance of each finish settles as batches of simulations arrive. Then it lists the heats that move your team's chance most.
+- **Best case**, **Ratings**, **Season**: the `best-case`, `ratings` and `season` commands.
+- **Backtest**: the `backtest` command, animated stage by stage. Results are removed, the expected-points lineup is chosen, the best-chance search runs on a progress ring, and the hindsight rows appear one at a time.
 
 ## How fantasy scoring works
 
@@ -62,6 +78,7 @@ format = "ct"                         # formats/ct.csv, for generated draws
 id = "12-pipe-masters"
 name = "Lexus Pipe Masters"
 multiplier = 1.5
+wave = "mostly-left"                  # right, mostly-right, both, mostly-left or left
 format = "ct"
 tiers = { M = [8, 20, 8], W = [8, 8, 8] }   # overrides [picks] tiers for this event
 ```

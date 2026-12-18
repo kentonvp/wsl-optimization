@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WSL Fantasy League</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="top-row">
+        <h1>WSL Fantasy League</h1>
+        <label>Season <select id="season"></select></label>
+        <label>Event <select id="event"></select></label>
+        <label>Your team <select id="team"></select></label>
+        <span class="event-meta" id="event-meta"></span>
+      </div>
+      <nav class="tabs" id="tabs">
+        <a href="#standings">Standings</a>
+        <a href="#builder">Team builder</a>
+        <a href="#chances">Chances</a>
+        <a href="#best-case">Best case</a>
+        <a href="#ratings">Ratings</a>
+        <a href="#backtest">Backtest</a>
+        <a href="#season">Season</a>
+      </nav>
+    </header>
+    <main id="view"></main>
+    <div class="toast" id="toast"></div>
+    <script type="module" src="/static/js/main.js"></script>
+  </body>
+</html>
