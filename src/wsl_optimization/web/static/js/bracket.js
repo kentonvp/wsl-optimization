@@ -128,7 +128,7 @@ export function renderBracket(container, data, surfers, options = {}) {
         const slot = el(
           "div",
           { class: `slot reveal ${i === 0 ? "winner" : "loser"}` },
-          tierBadge(surfers[surfer]?.tier),
+          tierBadge(surfers[surfer]?.tier, surfers[surfer]?.tier_guessed),
           el("span", { class: "name" }, surfers[surfer]?.name || surfer),
           score,
         );
@@ -179,7 +179,7 @@ function fillCard(card, heat, surfers, { picked, onToggle, multiplier, hover }) 
         onmouseenter: () => hover(slot.surfer),
         onmouseleave: () => hover(null),
       },
-      tierBadge(info.tier),
+      tierBadge(info.tier, info.tier_guessed),
       el("span", { class: "name" }, info.name || slot.surfer),
       stat,
     );

@@ -31,9 +31,10 @@ export function ordinal(n) {
   return `${n}${suffix}`;
 }
 
-export function tierBadge(tier) {
+export function tierBadge(tier, guessed = false) {
   if (!tier) return el("span", { class: "badge", title: "Not in the field" }, "–");
-  return el("span", { class: `badge tier-${tier}`, title: `Tier ${tier}` }, tier);
+  const title = guessed ? `Tier ${tier}, a guess: ranking points tie at the tier boundary` : `Tier ${tier}`;
+  return el("span", { class: `badge tier-${tier}`, title }, guessed ? `${tier}?` : tier);
 }
 
 /** A labelled horizontal bar for a probability; the fill animates when `setBar` updates it. */

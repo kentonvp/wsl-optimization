@@ -30,6 +30,8 @@ class Settings:
     score_prior: dict[str, tuple[float, float]] = field(default_factory=dict)
     rating_prior_heats: float = 6.0
     rating_event_decay: float = 0.8
+    counted_results: int | None = None
+    replacements: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -86,6 +88,7 @@ class Season:
     starting_points: dict[str, float]
     rankings: dict[str, int]
     my_team: str | None
+    ranking_points: dict[str, dict[str, float]] = field(default_factory=dict)
 
     @property
     def teams(self) -> list[str]:
@@ -120,6 +123,10 @@ class Season:
             for team, points in earlier.team_points_so_far().items():
                 totals[team] += points
         return totals
+
+    def has_standings_before(self, event: Event) -> bool:
+        ids = [e.event_id for e in self.events]
+        return ids.index(event.event_id) >= ids.index(self.standings_before)
 
     def current_totals(self, event: Event) -> dict[str, float]:
         totals = self.standings_before_event(event)
@@ -162,6 +169,9 @@ def load_season(data_dir: Path, year: str | None = None) -> Season:
         rankings = {row["surfer_id"]: int(row["rank"]) for row in read_csv(rankings_path)}
         _check_known(rankings, surfers, "rankings.csv")
 
+    ranking_points = _ranking_points(root / "ranking_points.csv", surfers, [e.event_id for e in events])
+    _check_known(settings.replacements, surfers, "season.toml [rankings] replacements")
+
     my_team = config.get("my_team")
     if my_team is not None and my_team not in starting_points:
         raise DataError(f"season.toml: my_team {my_team!r} is not in standings.csv")
@@ -175,7 +185,23 @@ def load_season(data_dir: Path, year: str | None = None) -> Season:
         starting_points=starting_points,
         rankings=rankings,
         my_team=my_team,
+        ranking_points=ranking_points,
     )
+
+
+def _ranking_points(path: Path, surfers: Surfers, event_ids: list[str]) -> dict[str, dict[str, float]]:
+    points: dict[str, dict[str, float]] = {}
+    if not path.exists():
+        return points
+    for row in read_csv(path):
+        surfer, event_id = row["surfer_id"], row["event_id"]
+        if event_id not in event_ids:
+            raise DataError(f"ranking_points.csv: {event_id!r} is not one of the [[events]]")
+        if event_id in points.get(surfer, {}):
+            raise DataError(f"ranking_points.csv: {surfer} has two results for {event_id}")
+        points.setdefault(surfer, {})[event_id] = float(row["points"])
+    _check_known(points, surfers, "ranking_points.csv")
+    return points
 
 
 def _latest_year(data_dir: Path) -> str:
@@ -189,6 +215,7 @@ def _settings(config: dict) -> Settings:
     picks = config.get("picks", {})
     ratings = config.get("ratings", {})
     score_model = config.get("score_model", {})
+    rankings = config.get("rankings", {})
     return Settings(
         max_heat_score=float(config.get("max_heat_score", 20.0)),
         picks_per_tier=int(picks.get("per_tier", 2)),
@@ -198,6 +225,8 @@ def _settings(config: dict) -> Settings:
         score_prior={g: (float(v["mean"]), float(v["sd"])) for g, v in score_model.get("prior", {}).items()},
         rating_prior_heats=float(ratings.get("prior_heats", 6.0)),
         rating_event_decay=float(ratings.get("event_decay", 0.8)),
+        counted_results=int(rankings["counted_results"]) if "counted_results" in rankings else None,
+        replacements=frozenset(rankings.get("replacements", [])),
     )
 
 

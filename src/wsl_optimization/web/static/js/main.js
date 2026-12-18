@@ -4,6 +4,7 @@ import * as backtest from "./views/backtest.js";
 import * as bestCase from "./views/bestcase.js";
 import * as builder from "./views/builder.js";
 import * as chances from "./views/chances.js";
+import * as perfect from "./views/perfect.js";
 import * as ratings from "./views/ratings.js";
 import * as season from "./views/season.js";
 import * as standings from "./views/standings.js";
@@ -14,6 +15,7 @@ const VIEWS = {
   chances,
   "best-case": bestCase,
   ratings,
+  perfect,
   backtest,
   season,
 };

@@ -15,6 +15,10 @@ min_recent_scores = 12
 prior_heats = 6
 event_decay = 0.8
 
+[rankings]
+counted_results = 9
+replacements = ["matthew-mcgillivray"]
+
 [[events]]
 id = "01-bells-beach"
 name = "Rip Curl Pro Bells Beach"

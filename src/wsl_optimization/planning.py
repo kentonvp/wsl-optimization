@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 
+from wsl_optimization.errors import DataError
 from wsl_optimization.forecast import EventDraw, event_draw
 from wsl_optimization.picks import ChanceLineup, Lineup, best_chance_lineup, best_expected_lineup
 from wsl_optimization.ratings import combine, form_ratings
@@ -25,7 +26,7 @@ class LineupPlan:
     expected: dict[str, float]
     by_points: Lineup
     chance: ChanceLineup | None
-    base: dict[str, float]
+    base: dict[str, float] | None
     rival_picks: dict[str, dict[str, int]]
     unknown_rivals: list[str]
 
@@ -92,7 +93,7 @@ def plan_lineups(
         expected=expected,
         by_points=by_points,
         chance=None,
-        base=season.standings_before_event(event),
+        base=season.standings_before_event(event) if season.has_standings_before(event) else None,
         rival_picks={r: known_picks[r] if r in known_picks else chalk for r in rivals},
         unknown_rivals=[r for r in rivals if r not in known_picks],
     )
@@ -102,6 +103,14 @@ def plan_lineups(
         season, event, plan, team, place=place, scenarios=scenarios, seed=seed + 1, time_limit=time_limit
     )
     return replace(plan, chance=chance)
+
+
+def known_standings(plan: LineupPlan, event: Event) -> dict[str, float]:
+    if plan.base is None:
+        raise DataError(
+            f"standings.csv doesn't hold the league totals before {event.event_id}, so chances can't be worked out"
+        )
+    return plan.base
 
 
 def best_chance(
@@ -116,11 +125,12 @@ def best_chance(
     time_limit: float,
 ) -> ChanceLineup:
     """Search for the lineup that reaches `place` in the most freshly simulated scenarios."""
+    base = known_standings(plan, event)
     surfers, points = simulate_surfer_points(season, event, plan.draw, plan.model, sims=scenarios, seed=seed)
     assert surfers == plan.surfers
     rivals = list(plan.rival_picks)
     weights = np.array([[plan.rival_picks[r].get(s, 0) for s in surfers] for r in rivals], dtype=float)
-    rival_totals = np.array([plan.base[r] for r in rivals]) + event.config.multiplier * points @ weights.T
+    rival_totals = np.array([base[r] for r in rivals]) + event.config.multiplier * points @ weights.T
     settings = season.settings
     return best_chance_lineup(
         points,
@@ -128,7 +138,7 @@ def best_chance(
         plan.draw.tiers,
         season.surfers.genders,
         rival_totals,
-        my_base=plan.base[team],
+        my_base=base[team],
         multiplier=event.config.multiplier,
         per_tier=settings.picks_per_tier,
         power_weight=settings.power_surfer_weight,

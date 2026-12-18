@@ -167,7 +167,7 @@ export async function render(root, state, isCurrent) {
             el(
               "tr",
               {},
-              el("td", {}, tierBadge(s.tier)),
+              el("td", {}, tierBadge(s.tier, s.tier_guessed)),
               el("td", {}, s.name),
               el("td", {}, s.entry_round ? `${s.entry_round}${s.byes.length ? ` (${s.byes.length} bye${s.byes.length > 1 ? "s" : ""})` : ""}` : "–"),
               el("td", { class: "num" }, points(s.expected * data.event.multiplier, 1)),
@@ -307,9 +307,11 @@ export async function render(root, state, isCurrent) {
     countUp(hero, result.expected_points);
     for (const { place, cell } of chanceBars) setBar(cell, result.chances ? result.chances[place] : 0);
     issues.replaceChildren(...result.issues.map((issue) => el("li", {}, issue)));
-    assumption.textContent = result.unknown_rivals.length
-      ? "Chances assume rivals without known picks take the most-expected-points lineup."
-      : "Chances assume rivals repeat their latest picks.";
+    assumption.textContent = result.chances_note
+      ? result.chances_note
+      : result.unknown_rivals.length
+        ? "Chances assume rivals without known picks take the most-expected-points lineup."
+        : "Chances assume rivals repeat their latest picks.";
   }
 
   async function searchBestChance() {

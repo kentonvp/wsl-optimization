@@ -15,8 +15,16 @@ from wsl_optimization.backtest import judge_lineups, pre_lock_view
 from wsl_optimization.errors import DataError
 from wsl_optimization.forecast import forecast_season
 from wsl_optimization.insights import surfer_outlooks
+from wsl_optimization.perfect import perfect_team, shortfalls
 from wsl_optimization.picks import Lineup
-from wsl_optimization.planning import LineupPlan, best_chance, chance_of_place, plan_lineups, score_model
+from wsl_optimization.planning import (
+    LineupPlan,
+    best_chance,
+    chance_of_place,
+    known_standings,
+    plan_lineups,
+    score_model,
+)
 from wsl_optimization.ratings import form_ratings
 from wsl_optimization.scenario import best_scenario
 from wsl_optimization.season import Event, Season, bracket_history, load_season
@@ -29,6 +37,7 @@ from wsl_optimization.simulate import (
     project_league,
     simulate_event,
 )
+from wsl_optimization.tiers import event_tiers
 
 STATIC = Path(__file__).parent / "static"
 TIE_TOLERANCE = 0.005
@@ -157,6 +166,7 @@ def create_app(data_dir: Path) -> FastAPI:
             ratings=model.ratings,
         )
         outlooks = surfer_outlooks(draw, sim, chosen.points_so_far(), loaded.surfers.genders)
+        known = event_tiers(loaded, chosen)
         genders: dict[str, dict] = {}
         for gender, rounds in draw.rounds.items():
             heats = [h for h in draw.heats if h.gender == gender]
@@ -193,7 +203,8 @@ def create_app(data_dir: Path) -> FastAPI:
             surfers[surfer] = {
                 "name": loaded.surfers.names[surfer],
                 "gender": loaded.surfers.genders[surfer],
-                "tier": chosen.tiers.get(surfer),
+                "tier": known.tiers.get(surfer),
+                "tier_guessed": surfer in known.guessed,
                 "entry_round": entry,
                 "byes": draw.byes.get(surfer, []),
                 "rating": model.ratings.get(surfer, 0.0),
@@ -228,7 +239,7 @@ def create_app(data_dir: Path) -> FastAPI:
         multiplier = chosen.config.multiplier
         expected = multiplier * sum(w * plan.expected.get(s, 0.0) for s, w in weights.items())
         chances = None
-        if not issues:
+        if not issues and plan.base is not None:
             picks = {**plan.rival_picks, request.team: weights}
             chances = {
                 str(place): chance_of_place(
@@ -242,6 +253,74 @@ def create_app(data_dir: Path) -> FastAPI:
             "issues": issues,
             "recommended": _lineup_json(plan.by_points, plan, loaded, multiplier),
             "unknown_rivals": plan.unknown_rivals,
+            "chances_note": None
+            if plan.base is not None
+            else "Chances need the league totals before this event, which standings.csv doesn't hold.",
+        }
+
+    @app.get("/api/perfect-team")
+    def perfect(season: str | None = None, event: str | None = None, team: str | None = None) -> dict:
+        loaded, chosen = load(season, event)
+        result = perfect_team(loaded, chosen)
+        names, genders = loaded.surfers.names, loaded.surfers.genders
+        weights = (chosen.picks or {}).get(team or "", {})
+        power_weight = loaded.settings.power_surfer_weight
+        tier_lists = {}
+        for gender, picks in result.lineup.surfers.items():
+            letters = sorted({t for s, t in result.tiers.tiers.items() if genders[s] == gender})
+            tier_lists[gender] = [
+                {
+                    "tier": letter,
+                    "surfers": [
+                        {
+                            "id": s,
+                            "name": names[s],
+                            "points": result.surfer_points.get(s, 0.0),
+                            "perfect": s in picks,
+                            "power": s == result.lineup.power[gender],
+                            "mine": s in weights,
+                            "my_power": weights.get(s) == power_weight,
+                            "guessed": s in result.tiers.guessed,
+                        }
+                        for s in result.ranked_tier(gender, letter, genders)
+                    ],
+                }
+                for letter in letters
+            ]
+        mine = None
+        if team in result.team_totals and weights:
+            mine = {
+                "team": team,
+                "points": result.team_totals[team],
+                "shortfalls": [
+                    {
+                        "gender": row.gender,
+                        "tier": row.tier,
+                        "picked": [names[s] for s in row.picked],
+                        "best": [names[s] for s in row.best],
+                        "points_lost": row.points_lost,
+                    }
+                    for row in shortfalls(loaded, result, weights)
+                ],
+            }
+        assert chosen.bracket is not None
+        return {
+            "event": _event_info(chosen),
+            "heats_left": sum(not heat.is_complete for heat in chosen.bracket.heats),
+            "multiplier": chosen.config.multiplier,
+            "power_weight": power_weight,
+            "tier_source": result.tiers.source,
+            "guessed": sorted(names[s] for s in result.tiers.guessed),
+            "guessed_picks": sorted(
+                names[s] for picks in result.lineup.surfers.values() for s in picks if s in result.tiers.guessed
+            ),
+            "total": result.total,
+            "genders": tier_lists,
+            "teams": [
+                {"team": t, "points": p, "share": p / result.total if result.total else 0.0}
+                for t, p in sorted(result.team_totals.items(), key=lambda item: -item[1])
+            ],
+            "mine": mine,
         }
 
     @app.get("/api/ratings")
@@ -476,7 +555,13 @@ def create_app(data_dir: Path) -> FastAPI:
                 "lineup": _lineup_json(chance.lineup, plan, loaded, multiplier),
                 "optimal": chance.proven_optimal,
                 "chance": chance_of_place(
-                    plan.points, plan.surfers, plan.base, {**plan.rival_picks, team: weights}, team, place, multiplier
+                    plan.points,
+                    plan.surfers,
+                    known_standings(plan, chosen),
+                    {**plan.rival_picks, team: weights},
+                    team,
+                    place,
+                    multiplier,
                 ),
             }
 
