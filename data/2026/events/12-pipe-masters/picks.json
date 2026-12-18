@@ -1,0 +1,107 @@
+{
+  "Barrelgirltessa": {
+    "men": {
+      "surfers": ["gabriel-medina", "griffin-colapinto", "barron-mamiya", "seth-moniz", "eli-hanneman", "luke-thompson"],
+      "power": "gabriel-medina"
+    },
+    "women": {
+      "surfers": ["carissa-moore", "molly-picklum", "bettylou-sakura-johnson", "tyler-wright", "brisa-hennessy", "francisca-veselko"],
+      "power": "carissa-moore"
+    }
+  },
+  "Jimmyboychan": {
+    "men": {
+      "surfers": ["gabriel-medina", "griffin-colapinto", "barron-mamiya", "seth-moniz", "joel-vaughan", "matthew-mcgillivray"],
+      "power": "barron-mamiya"
+    },
+    "women": {
+      "surfers": ["caitlin-simmers", "molly-picklum", "bettylou-sakura-johnson", "tyler-wright", "brisa-hennessy", "francisca-veselko"],
+      "power": "molly-picklum"
+    }
+  },
+  "NiceBackside": {
+    "men": {
+      "surfers": ["gabriel-medina", "yago-dora", "barron-mamiya", "kauli-vaast", "eli-hanneman", "joel-vaughan"],
+      "power": "barron-mamiya"
+    },
+    "women": {
+      "surfers": ["caitlin-simmers", "carissa-moore", "bettylou-sakura-johnson", "tyler-wright", "brisa-hennessy", "stephanie-gilmore"],
+      "power": "caitlin-simmers"
+    }
+  },
+  "itszen": {
+    "men": {
+      "surfers": ["gabriel-medina", "italo-ferreira", "jack-robinson", "kauli-vaast", "eli-hanneman", "matthew-mcgillivray"],
+      "power": "gabriel-medina"
+    },
+    "women": {
+      "surfers": ["caitlin-simmers", "molly-picklum", "isabella-nichols", "yolanda-hopkins", "brisa-hennessy", "stephanie-gilmore"],
+      "power": "caitlin-simmers"
+    }
+  },
+  "Datwofive": {
+    "men": {
+      "surfers": ["gabriel-medina", "griffin-colapinto", "barron-mamiya", "seth-moniz", "eli-hanneman", "matthew-mcgillivray"],
+      "power": "barron-mamiya"
+    },
+    "women": {
+      "surfers": ["caitlin-simmers", "carissa-moore", "bettylou-sakura-johnson", "caroline-marks", "brisa-hennessy", "vahine-fierro"],
+      "power": "caitlin-simmers"
+    }
+  },
+  "805kook": {
+    "men": {
+      "surfers": ["gabriel-medina", "griffin-colapinto", "barron-mamiya", "seth-moniz", "eli-hanneman", "matthew-mcgillivray"],
+      "power": "gabriel-medina"
+    },
+    "women": {
+      "surfers": ["caitlin-simmers", "erin-brooks", "caroline-marks", "isabella-nichols", "brisa-hennessy", "stephanie-gilmore"],
+      "power": "erin-brooks"
+    }
+  },
+  "Kent Wins": {
+    "men": {
+      "surfers": ["griffin-colapinto", "yago-dora", "barron-mamiya", "seth-moniz", "eli-hanneman", "joel-vaughan"],
+      "power": "seth-moniz"
+    },
+    "women": {
+      "surfers": ["carissa-moore", "erin-brooks", "anat-lelior", "caroline-marks", "brisa-hennessy", "stephanie-gilmore"],
+      "power": "erin-brooks"
+    }
+  },
+  "popotato": {
+    "men": {
+      "surfers": ["gabriel-medina", "italo-ferreira", "barron-mamiya", "rio-waida", "eli-hanneman", "joel-vaughan"],
+      "power": "rio-waida"
+    },
+    "women": {
+      "surfers": ["carissa-moore", "erin-brooks", "bettylou-sakura-johnson", "caroline-marks", "brisa-hennessy", "stephanie-gilmore"],
+      "power": "carissa-moore"
+    }
+  },
+  "Twinkletoez": {
+    "men": null,
+    "women": {
+      "surfers": ["carissa-moore", "gabriela-bryan", "bettylou-sakura-johnson", "caroline-marks", "brisa-hennessy", "stephanie-gilmore"],
+      "power": "bettylou-sakura-johnson"
+    }
+  },
+  "Rissasbakedgood": {
+    "men": null,
+    "women": null
+  },
+  "Lakers": {
+    "men": null,
+    "women": null
+  },
+  "doodoowater": {
+    "men": {
+      "surfers": ["gabriel-medina", "griffin-colapinto", "barron-mamiya", "jack-robinson", "eli-hanneman", "joel-vaughan"],
+      "power": "jack-robinson"
+    },
+    "women": {
+      "surfers": ["carissa-moore", "molly-picklum", "bettylou-sakura-johnson", "caroline-marks", "brisa-hennessy", "sally-fitzgibbons"],
+      "power": "carissa-moore"
+    }
+  }
+}

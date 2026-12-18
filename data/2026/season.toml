@@ -1,0 +1,66 @@
+year = 2026
+standings_before = "12-pipe-masters"
+max_heat_score = 20.0
+
+[picks]
+per_tier = 2
+power_surfer_weight = 2
+tiers = { M = [8, 20, 8], W = [8, 8, 8] }
+
+[score_model]
+min_recent_scores = 12
+
+[ratings]
+prior_heats = 6
+event_decay = 0.8
+
+[[events]]
+id = "01-bells-beach"
+name = "Rip Curl Pro Bells Beach"
+
+[[events]]
+id = "02-margaret-river"
+name = "Western Australia Margaret River Pro"
+
+[[events]]
+id = "03-gold-coast"
+name = "Bonsoy Gold Coast Pro"
+
+[[events]]
+id = "04-new-zealand"
+name = "Corona Cero New Zealand Pro"
+
+[[events]]
+id = "05-el-salvador"
+name = "Surf City El Salvador Pro"
+
+[[events]]
+id = "06-rio"
+name = "VIVO Rio Pro"
+
+[[events]]
+id = "07-tahiti"
+name = "Outerknown Tahiti Pro"
+
+[[events]]
+id = "08-fiji"
+name = "Fiji Pro"
+
+[[events]]
+id = "09-trestles"
+name = "Lexus Trestles Pro"
+
+[[events]]
+id = "10-portugal"
+name = "MEO Rip Curl Pro Portugal"
+tiers = { M = [8, 8, 8], W = [4, 6, 6] }
+
+[[events]]
+id = "11-philippines"
+name = "Philippines Pro"
+tiers = { M = [8, 8, 8], W = [4, 6, 6] }
+
+[[events]]
+id = "12-pipe-masters"
+name = "Lexus Pipe Masters"
+multiplier = 1.5

@@ -1,0 +1,32 @@
+[project]
+name = "wsl-optimization"
+version = "0.1.0"
+description = "Find which WSL fantasy teams can still win the league, and the heat results they need."
+readme = "README.md"
+authors = [
+    { name = "kentonvp", email = "kentonvanp@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "highspy>=1.16.1",
+]
+
+[project.scripts]
+wsl-optimization = "wsl_optimization.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
+]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
